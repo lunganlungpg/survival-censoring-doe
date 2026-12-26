@@ -1,0 +1,5 @@
+end,inspections,tau,predicted,simulated,group_without_events
+10,continuous,0.3,0.155,0.177,1.13e-05
+10,5,0.3,0.159,0.175,1.13e-05
+6,continuous,0.3,0.221,0.22,0.668
+6,continuous,0.8,0.221,0.234,0.668

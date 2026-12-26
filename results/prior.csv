@@ -1,0 +1,5 @@
+design,units,mean,worst_tenth,at_guess
+best for the guess,20 at -1.0 + 20 at +0.1,91.1,76.1,100
+best on average over the prior,21 at -1.0 + 19 at +0.2,91.4,77.2,99.2
+five equal levels,8 at -1.0 + 8 at -0.5 + 8 at 0 + 8 at +0.5 + 8 at +1.0,72.5,62.6,75.6
+both ends,20 at -1.0 + 20 at +1.0,70,39.1,68.5
