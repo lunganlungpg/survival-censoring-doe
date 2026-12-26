@@ -233,3 +233,37 @@ def test_bad_input_is_refused():
         S.optimise(np.eye(2), 4, [0, 0], S.Model(), "E")
     with pytest.raises(ValueError, match="Weibull"):
         S.cox_information(np.eye(2), [0, 0], S.Model("lognormal"))
+
+
+def test_tied_event_times():
+    """Checked against the definitions of Breslow and Efron, term by term."""
+    rng = np.random.default_rng(12)
+    n = 30
+    X, g = rng.normal(size=(n, 2)), np.array([0.8, -0.5])
+    time, event = rng.integers(1, 6, n), rng.random(n) < 0.7
+    r = np.exp(X @ g)
+    breslow = efron = 0.0
+    for t in np.unique(time[event]):
+        here = event & (time == t)
+        d, at_risk = here.sum(), r[time >= t].sum()
+        breslow += np.log(r[here]).sum() - d * np.log(at_risk)
+        efron += np.log(r[here]).sum()
+        efron -= sum(np.log(at_risk - k / d * r[here].sum()) for k in range(d))
+    assert S.partial_loglik(X, time, event, g, ties="breslow") == pytest.approx(breslow)
+    assert S.partial_loglik(X, time, event, g) == pytest.approx(efron)
+    for _ in range(5):  # the order of the units in the table does not matter
+        s = rng.permutation(n)
+        assert S.partial_loglik(X[s], time[s], event[s], g) == pytest.approx(efron)
+
+
+def test_no_ties_and_strata():
+    rng = np.random.default_rng(13)
+    X, g = rng.normal(size=(20, 1)), [0.4]
+    time, event, block = rng.permutation(20) + 1.0, rng.random(20) < 0.8, np.arange(20) % 2
+    a = S.partial_loglik(X, time, event, g, block)
+    assert a == pytest.approx(S.partial_loglik(X, time, event, g, block, ties="breslow"))
+    parts = [
+        S.partial_loglik(X[block == b], time[block == b], event[block == b], g) for b in (0, 1)
+    ]
+    assert a == pytest.approx(sum(parts))
+    assert S.partial_loglik(X, time, np.zeros(20, bool), g) == 0
