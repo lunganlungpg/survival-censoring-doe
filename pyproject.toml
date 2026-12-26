@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "survival-censoring-doe"
+version = "0.1.0"
+description = "Optimal designs for experiments that wait for an event"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Lunganlung P. G." }]
+license = "MIT"
+keywords = ["survival analysis", "optimal design", "censoring", "interval censoring", "frailty", "germination"]
+dependencies = ["numpy>=2.0", "scipy>=1.14"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff==0.17.8", "matplotlib>=3.9"]
+
+[project.urls]
+Homepage = "https://lunganlungpg.github.io/survival-censoring-doe/"
+Source = "https://github.com/lunganlungpg/survival-censoring-doe"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+extend-exclude = ["results", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "NPY"]
+ignore = ["B905", "E501", "E741"]
