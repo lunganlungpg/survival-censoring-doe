@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>survival-censoring-doe: Optimal designs for experiments that wait for an event</title>
+<meta name="description" content="Germination, flowering, pest onset: how many units, which settings and which inspection days when some events are never seen.">
+<style>
+:root{--bg:#fff;--panel:#f7f7f5;--ink:#191919;--muted:#5f5f5f;--line:#dcdcd8;--grid:#e7e7e7;--s1:#257de0;--s2:#e0601f;--s3:#009e7f;--grey:#9a9a9a;--cell:#ecebe6}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--panel:#222;--ink:#efefef;--muted:#a8a8a8;--line:#3b3b3b;--grid:#303030;--s1:#4b9cf2;--s2:#e06a2c;--s3:#10a585;--grey:#7d7d7d;--cell:#333}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Georgia,"Times New Roman",serif}
+main{max-width:960px;margin:0 auto;padding:32px 16px 64px}h1{font-size:1.9rem;line-height:1.25;margin:0 0 .4em}h2{font-size:1.35rem;margin:2.2em 0 .3em;padding-top:.6em;border-top:1px solid var(--line)}
+p{max-width:46em;margin:.5em 0 1em}a{color:var(--s1)}nav{font:14px system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:6px 18px;margin:1em 0}
+.demo{font:14px/1.45 system-ui,sans-serif;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:14px}
+.c{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:10px}
+label{display:flex;flex-direction:column;gap:2px;color:var(--muted);flex:1 1 150px;max-width:230px}
+output{color:var(--ink);font-variant-numeric:tabular-nums}input[type=range]{width:100%;min-height:28px;accent-color:var(--s1)}
+select,button{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:8px 12px;min-height:42px}button{cursor:pointer}button:hover{border-color:var(--s1)}
+:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}svg text{font:12px system-ui,sans-serif;fill:var(--muted)}svg text.i{fill:var(--ink)}svg text.m{text-anchor:middle;dominant-baseline:central}
+.stats{display:flex;flex-wrap:wrap;gap:6px 28px;margin:10px 0}.stats b{display:block;font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}.stats span{color:var(--muted);font-size:13px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--muted);margin:4px 0}.key i{display:inline-block;width:18px;height:3px;margin-right:6px;vertical-align:middle}.key i.b{height:12px;width:12px;border-radius:2px}
+.note{color:var(--muted);font-size:13px;margin:.6em 0 0;max-width:none}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px 24px}.two h3{font-size:14px;margin:0 0 6px;font-weight:600}
+.wrap{position:relative}.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 8px;font-size:12px;color:var(--ink);white-space:nowrap;display:none}
+table{border-collapse:collapse;font:14px system-ui,sans-serif}td,th{border-bottom:1px solid var(--line);padding:5px 14px 5px 0;text-align:right;font-variant-numeric:tabular-nums}th{color:var(--muted);font-weight:500}td:first-child,th:first-child{text-align:left}
+</style>
+</head>
+<body><main>
+<h1>Optimal designs for experiments that wait for an event</h1>
+<p>A germination test ends after two weeks, a drought trial when the season ends. Some seeds have not germinated by then, some plants are still alive. These units are not lost, but they say less, and that changes the best design: other settings, other inspection days, other lengths.</p>
+<nav><a href="#where">Which settings?</a><a href="#when">Which days?</a><a href="#stop">When to stop?</a><a href="https://github.com/lunganlungpg/survival-censoring-doe/blob/main/docs/methods.md">Maths</a><a href="https://github.com/lunganlungpg/survival-censoring-doe">Code</a></nav>
+<section id="where"><h2>1. Which settings should be tested?</h2>
+<p>One factor from −1 to +1 slows the event down, as drier soil slows germination. If every event is seen, the two ends are best. Shorten the trial and watch the upper setting move.</p>
+<div class="demo"><div class="c"><label>End of the trial, days <output id="end-o"></output><input type="range" id="end" min="2" max="30" step="1" value="6"></label>
+<label>Slowdown from −1 to +1 <output id="sl-o"></output><input type="range" id="sl" min="0.2" max="1.6" step="0.1" value="0.8"></label>
+<label>Spread between units <output id="sg-o"></output><input type="range" id="sg" min="0.15" max="1" step="0.05" value="0.35"></label>
+<label style="max-width:220px">Shape of the times<select id="kind"><option value="w">Weibull</option><option value="n">lognormal</option><option value="l">log-logistic</option></select></label></div>
+<div class="two"><div><h3>Share of units with an event</h3><div id="cv"></div><div id="ck"></div></div><div><h3>Efficiency for both parameters</h3><div id="eb"></div><p class="note" id="en"></p></div></div></div></section>
+
+<section id="when"><h2>2. On which days should somebody look?</h2>
+<p>Two seed lots are compared for 14 days. An event is only known to lie between two inspections. Click the days of inspection.</p>
+<div class="demo"><div class="c"><label>Typical day, fast lot <output id="m1-o"></output><input type="range" id="m1" min="1" max="8" step="0.5" value="3"></label><label>Typical day, slow lot <output id="m2-o"></output><input type="range" id="m2" min="2" max="14" step="0.5" value="8"></label></div>
+<div id="days" style="display:flex;flex-wrap:wrap;gap:5px;margin:10px 0"></div>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"><button id="bk">Best days, same number</button><button id="ev">Evenly spread</button><button id="al">Every day</button></div>
+<div id="st"></div><p class="note" id="dn" aria-live="polite"></p></div></section>
+
+<section id="stop"><h2>3. When can the trial stop?</h2>
+<p>A longer trial needs fewer units for the same precision, up to a point. If some units never react, such as hard seeds, stopping early costs more: a slow seed and a hard seed look the same.</p>
+<div class="demo"><div class="c"><label>Share that never reacts <output id="im-o"></output><input type="range" id="im" min="0" max="50" step="5" value="20"></label></div><div id="len"></div><p class="note" id="ln"></p></div></section>
+</main>
+<script>
+/* small helpers: matrices, random numbers, charts */
+const $=id=>document.getElementById(id),val=id=>+$(id).value,out=(id,t)=>{$(id+'-o').textContent=t};
+const fmt=(x,d=2)=>Number.isFinite(x)?x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).replace('-','−'):'–';
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const gauss=u=>Math.sqrt(-2*Math.log(1-u()))*Math.cos(2*Math.PI*u());
+const shuffle=(a,u)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(u()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const range=n=>Array.from({length:n},(_,i)=>i),zeros=(n,m)=>range(n).map(()=>new Array(m).fill(0));
+const T=A=>A[0].map((_,j)=>A.map(r=>r[j]));
+const mul=(A,B)=>{const m=B[0].length;return A.map(r=>{const o=new Array(m).fill(0);r.forEach((a,k)=>{if(a)for(let j=0;j<m;j++)o[j]+=a*B[k][j]});return o})};
+function inv(A){const n=A.length,M=A.map((r,i)=>[...r,...range(n).map(j=>+(i===j))]);for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;if(Math.abs(M[p][c])<1e-12)return null;[M[c],M[p]]=[M[p],M[c]];const d=M[c][c];for(let j=c;j<2*n;j++)M[c][j]/=d;for(let r=0;r<n;r++)if(r!==c&&M[r][c]){const f=M[r][c];for(let j=c;j<2*n;j++)M[r][j]-=f*M[c][j]}}return M.map(r=>r.slice(n))}
+const trace=A=>A.reduce((s,r,i)=>s+r[i],0);
+function ticks(a,b,n=5){const r=(b-a)/n,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(k=>k*p>=r*.999)*p,o=[];for(let t=Math.ceil(a/s-1e-9)*s;t<=b+s*1e-9;t+=s)o.push(+t.toPrecision(12));return o}
+const short=t=>Math.abs(t)>=1e5?t.toLocaleString('en-US',{notation:'compact'}):(''+(+t.toPrecision(6))).replace('-','−');
+/* line and point chart: {x:[a,b], y:[a,b], xl, yl, h, series:[{name,color,pts,dash,dots,area}], marks:[{x|y,label}], fx, fy} */
+function chart(id,o){const el=$(id),W=Math.max(320,Math.min(900,el.clientWidth||640)),H=o.h||270,L=58,R=16,TT=26,B=42,X=v=>L+(v-o.x[0])/(o.x[1]-o.x[0])*(W-L-R),Y=v=>H-B-(v-o.y[0])/(o.y[1]-o.y[0])*(H-B-TT),cl=v=>Math.max(o.y[0],Math.min(o.y[1],v));
+const fx=o.fx||short,fy=o.fy||short;let s='';
+for(const t of(o.yt||ticks(...o.y)))s+=`<line x1="${L}" x2="${W-R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="${L-8}" y="${Y(t)+4}" text-anchor="end">${fy(t)}</text>`;
+for(const t of(o.xt||ticks(...o.x,W<500?4:7)))s+=`<text x="${X(t)}" y="${H-B+18}" text-anchor="middle">${fx(t)}</text>`;
+s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--grey)"/><text x="${(L+W-R)/2}" y="${H-6}" text-anchor="middle">${o.xl||''}</text><text x="${L-46}" y="14">${o.yl||''}</text>`;
+for(const m of o.marks||[]){if('x' in m&&m.x>=o.x[0]&&m.x<=o.x[1]){const e=X(m.x)>W*.7;s+=`<line x1="${X(m.x)}" x2="${X(m.x)}" y1="${TT}" y2="${H-B}" stroke="var(--grey)" stroke-dasharray="3 3"/><text class="i" x="${X(m.x)+(e?-5:5)}" y="${TT+10}" text-anchor="${e?'end':'start'}">${m.label||''}</text>`}
+if('y' in m&&m.y>=o.y[0]&&m.y<=o.y[1])s+=`<line x1="${L}" x2="${W-R}" y1="${Y(m.y)}" y2="${Y(m.y)}" stroke="var(--grey)" stroke-dasharray="3 3"/><text class="i" x="${W-R}" y="${Y(m.y)-5}" text-anchor="end">${m.label||''}</text>`}
+for(const q of o.series){const p=q.pts.filter(a=>Number.isFinite(a[1]));if(q.dots)for(const a of p)s+=`<circle cx="${X(a[0]).toFixed(1)}" cy="${Y(cl(a[1])).toFixed(1)}" r="${q.r||4}" fill="${q.color}" stroke="var(--panel)" stroke-width="1.5"${a[2]?`><title>${a[2]}</title></circle>`:'/>'}`;
+if(!q.dots||q.line)s+=`<path d="${p.map((a,i)=>(i?'L':'M')+X(a[0]).toFixed(1)+' '+Y(cl(a[1])).toFixed(1)).join('')}" fill="none" stroke="${q.color}" stroke-width="2"${q.dash?' stroke-dasharray="6 4"':''}/>`}
+el.className='wrap';el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.alt||o.yl||''}">${s}<line class="h" y1="${TT}" y2="${H-B}" stroke="var(--grey)" visibility="hidden"/></svg><div class="tip"></div>`;
+const L0=o.series.filter(q=>!q.dots||q.line);if(!L0.length)return;const v=el.firstChild,h=v.querySelector('.h'),tip=el.lastChild;
+v.onpointermove=e=>{const b=v.getBoundingClientRect(),x=o.x[0]+((e.clientX-b.left)*W/b.width-L)/(W-L-R)*(o.x[1]-o.x[0]);if(x<o.x[0]||x>o.x[1]){v.onpointerleave();return}const nr=q=>q.pts.reduce((a,c)=>Math.abs(c[0]-x)<Math.abs(a[0]-x)?c:a),a=nr(L0[0]);h.setAttribute('x1',X(a[0]));h.setAttribute('x2',X(a[0]));h.setAttribute('visibility','visible');tip.innerHTML=(o.xn||'')+' '+fx(a[0])+L0.map(q=>`<br>${q.name}: ${(o.ft||fy)(nr(q)[1])}`).join('');tip.style.display='block';const px=X(a[0])*b.width/W;tip.style.left=Math.max(0,Math.min(b.width-tip.offsetWidth,px+10))+'px';tip.style.top='26px'};
+v.onpointerleave=()=>{h.setAttribute('visibility','hidden');tip.style.display='none'}}
+const key=(id,k)=>{$(id).className='key';$(id).innerHTML=k.map(([c,t,b])=>`<span><i${b?' class="b"':''} style="background:${c}"></i>${t}</span>`).join('')};
+const stats=(id,s)=>{$(id).className='stats';$(id).innerHTML=s.map(([v,t])=>`<div><b>${v}</b><span>${t}</span></div>`).join('')};
+/* field map: cell(r,c) gives null or {t:text, a:strength 0..1, color, b:border, title} */
+function field(id,R,C,cell,click,max=460){const w=44,el=$(id);let s='';for(let r=0;r<R;r++)for(let c=0;c<C;c++){const q=cell(r,c);const at=`x="${c*w+1.5}" y="${r*w+1.5}" width="${w-3}" height="${w-3}" rx="3"`;
+if(!q){s+=`<g data-r="${r}" data-c="${c}"><rect ${at} fill="transparent" stroke="var(--line)" stroke-dasharray="3 3"/></g>`;continue}
+s+=`<g data-r="${r}" data-c="${c}"><rect ${at} fill="var(--cell)"/>${q.a?`<rect ${at} fill="${q.color||'var(--s1)'}" opacity="${Math.min(1,q.a).toFixed(3)}"/>`:''}${q.b?`<rect ${at} fill="none" stroke="${q.b}" stroke-width="3"/>`:''}<text class="m i" x="${c*w+w/2}" y="${r*w+w/2}" style="font-size:${(''+(q.t??'')).length>2?12:15}px${q.ink?';fill:'+q.ink:''}">${q.t??''}</text>${q.title?`<title>${q.title}</title>`:''}</g>`}
+el.innerHTML=`<svg viewBox="0 0 ${C*w} ${R*w}" style="max-width:${Math.min(max,C*w)}px${click?';cursor:pointer':''}" role="img" aria-label="Field layout">${s}</svg>`;if(click)el.firstChild.onclick=e=>{const g=e.target.closest('g');if(g)click(+g.dataset.r,+g.dataset.c)}}
+let bars=(id,rows,o={})=>{const el=$(id),W=Math.max(320,Math.min(900,el.clientWidth||640)),h=30,L=o.left||150,R=64,m=o.max||Math.max(...rows.map(r=>r[1]).filter(Number.isFinite)),H=rows.length*h+6;el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.alt||'Bar chart'}">`+rows.map(([n,v,c],i)=>{const b=Number.isFinite(v)?Math.max(0,Math.min(1,v/m))*(W-L-R):0,rx=o.ref!=null?o.ref/m*(W-L-R):-1,tx=rx>=b-1&&rx<b+44?rx+6:b+6;return`<text class="i" x="${L-8}" y="${i*h+20}" text-anchor="end">${n}</text><rect x="${L}" y="${i*h+7}" width="${b.toFixed(1)}" height="18" rx="3" fill="${c||'var(--s1)'}"><title>${n}: ${(o.f||fmt)(v)}</title></rect><text class="i" x="${L+tx}" y="${i*h+20}">${(o.f||fmt)(v)}</text>`}).join('')+(o.ref!=null?`<line x1="${L+o.ref/m*(W-L-R)}" x2="${L+o.ref/m*(W-L-R)}" y1="2" y2="${H-2}" stroke="var(--ink)" stroke-dasharray="3 3"/>`:'')+'</svg>'};
+const live=(ids,f)=>{ids.forEach(i=>$(i).oninput=f);window.addEventListener('resize',f);f()};
+const Phi=z=>{const t=1/(1+.2316419*Math.abs(z)),p=Math.exp(-z*z/2)*.3989422804*t*(.31938153+t*(-.356563782+t*(1.781477937+t*(-1.821255978+t*1.330274429))));return z>0?1-p:p};
+const K={w:[z=>-Math.expm1(-Math.exp(Math.min(z,40))),z=>{const e=Math.exp(Math.min(z,40));return e*Math.exp(-e)}],n:[Phi,z=>.39894228*Math.exp(-z*z/2)],l:[z=>1/(1+Math.exp(-z)),z=>{const p=1/(1+Math.exp(-z));return p*(1-p)}]};
+/* information of one unit about (eta, log sigma[, logit immune]); days: inspections or null */
+function weight(kind,eta,s,end,days,im=0){const[P,d]=K[kind],q=im?3:2,W=zeros(q,q);let Z;if(days)Z=days.map(t=>(Math.log(t)-eta)/s);else{const top=(Math.log(end)-eta)/s,lo=-14,hi=Math.min(top,kind==='w'?4:9);Z=hi<=lo?[top]:range(161).map(i=>lo+(hi-lo)*i/160);if(hi<top)Z.push(top)}
+let p0=0,g0=new Array(q).fill(0);const put=(p1,g1)=>{const m=p1-p0;if(m>1e-13)for(let a=0;a<q;a++)for(let b=0;b<q;b++)W[a][b]+=(g1[a]-g0[a])*(g1[b]-g0[b])/m;p0=p1;g0=g1};for(const z of Z){const f=(1-im)*d(z);put((1-im)*P(z),[-f/s,-f*z,-im*(1-im)*P(z)].slice(0,q))}put(1,new Array(q).fill(0));return W}
+/* design: [[share, row of the model matrix, eta]] -> information about (beta, nuisance) */
+function info(D,f){const p=D[0][1].length;let M=null;for(const[n,r,eta]of D){const W=f(eta),q=W.length,k=p+q-1;M=M||zeros(k,k);const A=range(q).map(i=>range(k).map(j=>i===0?(j<p?r[j]:0):+(j===p+i-1)));const B=mul(T(A),mul(W,A));for(let i=0;i<k;i++)for(let j=0;j<k;j++)M[i][j]+=n*B[i][j]}return M}
+const D2=M=>{const V=inv(M);if(!V)return 0;const d=V[0][0]*V[1][1]-V[0][1]*V[1][0];return d>0?1/Math.sqrt(d):0};
+const varc=M=>{const V=inv(M);return V?V[0][0]+V[1][1]-2*V[0][1]:Infinity};
+/* 1 */
+live(['end','sl','sg','kind'],()=>{const end=val('end'),sl=val('sl'),s=val('sg'),kd=$('kind').value,b=[1.6,sl/2*2];out('end',end);out('sl',`× ${fmt(Math.exp(2*sl),1)}`);out('sg',fmt(s,2));const X=range(21).map(i=>-1+i/10),W=X.map(x=>weight(kd,b[0]+b[1]*x,s,end,null)),des=L=>D2(info(L.map(([i,n])=>[n,[1,X[i]],i]),i=>W[i]));let best=[0];for(let i=0;i<20;i++)for(let j=i+1;j<21;j++)for(const w of[.4,.45,.5,.55,.6]){const v=des([[i,w],[j,1-w]]);if(v>best[0])best=[v,i,j,w]}
+const[v,i,j,w]=best,ends=des([[0,.5],[20,.5]]),five=des([0,5,10,15,20].map(k=>[k,.2]));bars('eb',[['best design',100,'var(--s1)'],['both ends',100*ends/v,'var(--s2)'],['five equal levels',100*five/v,'var(--s2)']],{left:130,max:100,f:x=>fmt(x,0)+' %'});
+const sg=x=>x<-.04?'−'+fmt(-x,1):x>.04?'+'+fmt(x,1):'0',F=x=>K[kd][0]((Math.log(end)-b[0]-b[1]*x)/s);$('en').textContent=`Best: ${fmt(100*w,0)} % of the units at ${sg(X[i])} and ${fmt(100*(1-w),0)} % at ${sg(X[j])}, where ${fmt(100*F(X[j]),0)} % of the events are seen. At +1 it would be ${fmt(100*F(1),0)} %.`;
+const tm=Math.max(12,end*1.25),cu=x=>range(80).map(k=>{const t=tm*(k+.5)/80;return[t,100*K[kd][0]((Math.log(t)-b[0]-b[1]*x)/s)]});chart('cv',{x:[0,tm],y:[0,100],xl:'days',yl:'%',h:250,series:[{name:'at −1',color:'var(--s1)',pts:cu(-1)},{name:'best upper setting',color:'var(--s2)',pts:cu(X[j])},{name:'at +1',color:'var(--grey)',pts:cu(1)}],marks:[{x:end,label:'end'}]});key('ck',[['var(--s1)','at −1'],['var(--s2)',`at ${sg(X[j])}, the best upper setting`],['var(--grey)','at +1']])});
+/* 2 */
+let on=new Set([5,9,14]);const eta=()=>[Math.log(val('m1')),Math.log(val('m2'))],V=d=>{const e=eta();return varc(info([[.5,[1,0],e[0]],[.5,[0,1],e[1]]],x=>weight('w',x,.35,14,d)))};
+function days(){out('m1',val('m1'));out('m2',val('m2'));$('days').innerHTML=range(14).map(i=>`<button data-d="${i+1}" aria-pressed="${on.has(i+1)}" style="min-width:42px;padding:6px 0;${on.has(i+1)?'background:var(--s1);border-color:var(--s1);color:#fff':''}">${i+1}</button>`).join('');$('days').querySelectorAll('button').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;on.has(d)?on.delete(d):on.add(d);$('dn').textContent='';days()});const d=[...on].sort((a,b)=>a-b),full=V(null),e=d.length?full/V(d):0;stats('st',[[d.length,'inspections'],[fmt(100*(e||0),0)+' %','of the information of exact times'],[e>.005?fmt(100/e,0)+' %':'–','units needed']])}
+function bestDays(k){let B=null;for(let s=0;s<3;s++){let t=s?shuffle(range(14).map(i=>i+1),rng(s)).slice(0,k):[...on],v=V(t.sort((a,b)=>a-b)),mv=true;while(mv){mv=false;for(const i of t.slice()){for(let j=1;j<=14;j++){if(t.includes(j))continue;const u=[...t.filter(x=>x!==i),j].sort((a,b)=>a-b),w=V(u);if(w<v-1e-9){t=u;v=w;mv=true;break}}if(mv)break}}if(!B||v<B[0])B=[v,t]}return B[1]}
+$('bk').onclick=()=>{if(on.size<1)return;on=new Set(bestDays(on.size));$('dn').textContent='Two or three looks around the typical day of each lot give the most.';days()};$('ev').onclick=()=>{const k=Math.max(1,on.size);on=new Set(range(k).map(i=>Math.round(14*(i+1)/k)));$('dn').textContent='';days()};$('al').onclick=()=>{on=new Set(range(14).map(i=>i+1));$('dn').textContent='Counting every day is close to knowing the exact times.';days()};$('m1').oninput=$('m2').oninput=()=>{$('dn').textContent='';days()};days();
+/* 3 */
+live(['im'],()=>{const c=val('im')/100;out('im',val('im')+' %');const e=[1.1,2.1],vv=(end,q)=>varc(info([[.5,[1,0],e[0]],[.5,[0,1],e[1]]],x=>weight('w',x,.35,end,null,q))),E=range(33).map(i=>4+i/2),z=E.map(t=>[t,100*vv(t,c)/vv(60,c)]),z0=E.map(t=>[t,100*vv(t,0)/vv(60,0)]);chart('len',{x:[4,20],y:[100,500],xl:'end of the trial, days',yl:'units, %',h:270,series:[{name:'all react',color:'var(--s1)',pts:z0},...(c?[{name:'some never react',color:'var(--s2)',pts:z}]:[])]});const f=z.find(a=>a[1]<=120);$('ln').textContent=`100 % means: as many units as in a trial without end. Typical days of the two groups: 3 and 8. With ${val('im')} % that never react, 20 % more units allow a stop after ${f?fmt(f[0],1):'more than 20'} days.`});
+</script>
+</body>
+</html>
